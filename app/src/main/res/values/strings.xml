@@ -1,0 +1,131 @@
+<resources>
+    <string name="app_name">رها VPN</string>
+    <string name="app_subtitle">تونل امن و ضدفیلتر هوشمند</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">اتصال</string>
+    <string name="nav_servers">IP و سرورها</string>
+    <string name="nav_subscriptions">اشتراک‌ها</string>
+    <string name="nav_ai">هوش مصنوعی</string>
+    <string name="nav_settings">تنظیمات</string>
+    <string name="scan_and_connect_fastest">اسکن و اتصال به سریع‌ترین IP</string>
+    <string name="generate_ip_pool">تولید IP عمومی جدید</string>
+    <string name="ai_doctor_title">دستیار هوشمند عیب‌یاب</string>
+    <string name="ai_doctor_subtitle">بررسی فنی خودکار و رفع اشکالات اپ</string>
+    <string name="ai_scan_now">اسکن و عیب‌یابی هوشمند</string>
+    <string name="ai_apply_all_fixes">اعمال تمام اصلاحات خودکار</string>
+    <string name="ai_chat_hint">سؤال یا مشکل فنی خود را بنویسید…</string>
+
+    <!-- Connection states -->
+    <string name="status_disconnected">قطع</string>
+    <string name="status_connecting">در حال اتصال…</string>
+    <string name="status_connected">متصل و محافظت‌شده</string>
+    <string name="status_disconnecting">در حال قطع…</string>
+    <string name="status_reconnecting">تلاش مجدد برای اتصال…</string>
+    <string name="status_error">خطا در اتصال</string>
+    <string name="tap_to_connect">برای اتصال لمس کنید</string>
+    <string name="tap_to_disconnect">برای قطع لمس کنید</string>
+
+    <!-- Home screen -->
+    <string name="mode_auto">انتخاب خودکار بهترین</string>
+    <string name="mode_manual">انتخاب دستی</string>
+    <string name="current_server">سرور فعلی</string>
+    <string name="no_server_selected">هنوز سروری انتخاب نشده</string>
+    <string name="speed_download">دانلود</string>
+    <string name="speed_upload">آپلود</string>
+    <string name="duration_label">مدت اتصال</string>
+    <string name="ping_label">پینگ</string>
+    <string name="ip_label">آدرس IP</string>
+    <string name="live_traffic_title">نمودار زنده ترافیک</string>
+    <string name="quick_test_action">تست سریع</string>
+    <string name="core_notice_title">حالت تونل محلی (بدون هسته بومی)</string>
+    <string name="core_notice_body">تونل واقعی TUN و آیکون کلید سیستمی فعال است. برای عبور رمزگذاری‌شده ترافیک VLESS/VMess/Reality، فایل libbox.aar یا Xray را در app/libs/ قرار دهید.</string>
+
+    <!-- Servers screen -->
+    <string name="search_servers_hint">جست‌وجوی نام، کشور، آدرس یا پروتکل…</string>
+    <string name="filter_all">همه</string>
+    <string name="filter_favorites">علاقه‌مندی‌ها</string>
+    <string name="filter_fast">پینگ سبز (&lt;150ms)</string>
+    <string name="sort_score">بهترین امتیاز</string>
+    <string name="sort_ping">کمترین پینگ</string>
+    <string name="sort_speed">بیشترین سرعت</string>
+    <string name="test_all_servers">تست هم‌زمان</string>
+    <string name="stop_testing">توقف تست</string>
+    <string name="add_server">افزودن سرور</string>
+    <string name="add_from_clipboard">افزودن از کلیپ‌بورد</string>
+    <string name="add_manual_link">افزودن دستی لینک یا کانفیگ</string>
+    <string name="manual_link_hint">vless:// یا vmess:// یا trojan:// یا ss:// یا hy2:// یا tuic:// یا wg://</string>
+    <string name="qr_payload_hint">متن استخراج‌شده از QR یا لینک کانفیگ را جای‌گذاری کنید</string>
+    <string name="empty_servers_title">لیست سرورها خالی است</string>
+    <string name="empty_servers_body">یک لینک اشتراک اضافه کنید یا کانفیگ دلخواه را از کلیپ‌بورد وارد نمایید.</string>
+    <string name="score_label">امتیاز</string>
+    <string name="stability_label">پایداری</string>
+    <string name="loss_label">از دست رفتن بسته</string>
+    <string name="delete_action">حذف</string>
+    <string name="cancel_action">انصراف</string>
+    <string name="save_action">ذخیره</string>
+    <string name="import_action">وارد کردن</string>
+    <string name="connect_action">اتصال</string>
+    <string name="disconnect_action">قطع اتصال</string>
+    <string name="added_count_format">%d سرور جدید اضافه شد</string>
+    <string name="duplicate_or_invalid">سرور تکراری یا نامعتبر بود</string>
+    <string name="clipboard_empty">کلیپ‌بورد خالی است</string>
+
+    <!-- Subscriptions screen -->
+    <string name="subscriptions_title">مدیریت اشتراک‌ها</string>
+    <string name="add_subscription">افزودن اشتراک</string>
+    <string name="sub_name_hint">نام اشتراک (مثلاً: سرورهای اصلی)</string>
+    <string name="sub_url_hint">https://example.com/sub</string>
+    <string name="update_all_subs">به‌روزرسانی همه</string>
+    <string name="cleanup_dead_action">حذف مرده و تکراری</string>
+    <string name="auto_update_interval">به‌روزرسانی خودکار پس‌زمینه</string>
+    <string name="empty_subs_title">هنوز اشتراکی ثبت نشده</string>
+    <string name="empty_subs_body">پشتیبانی از Base64، JSON، sing-box و Clash YAML.</string>
+    <string name="core_integration_title">وضعیت هسته شبکه (sing-box / Xray)</string>
+
+    <!-- Settings screen -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="section_appearance">ظاهر و نمایش</string>
+    <string name="theme_mode">پوسته برنامه</string>
+    <string name="theme_system">سیستم</string>
+    <string name="theme_dark">تیره</string>
+    <string name="theme_light">روشن</string>
+    <string name="section_connection">اتصال و امنیت</string>
+    <string name="auto_connect_label">اتصال خودکار به بهترین سرور</string>
+    <string name="auto_failover_label">جایگزینی خودکار هنگام قطع (Failover)</string>
+    <string name="connect_on_boot_label">راه‌اندازی خودکار همراه بوت گوشی</string>
+    <string name="kill_switch_label">Kill Switch (مسدودسازی نشت ترافیک)</string>
+    <string name="ipv6_leak_label">جلوگیری از نشت IPv6 و DNS</string>
+    <string name="fragment_enabled_label">فعال‌سازی Fragment برای عبور از فیلترینگ</string>
+    <string name="fragment_length_label">طول بسته Fragment</string>
+    <string name="dns_provider_label">سرور DNS امن</string>
+    <string name="preferred_protocol_label">اولویت پروتکل</string>
+    <string name="split_tunneling_label">Split Tunneling (انتخاب برنامه‌ها)</string>
+    <string name="split_tunneling_desc">%d برنامه انتخاب شده</string>
+    <string name="section_testing">تنظیمات تست واقعی</string>
+    <string name="concurrency_label">تعداد تست هم‌زمان</string>
+    <string name="timeout_label">محدودیت زمانی هر تست</string>
+    <string name="test_url_label">آدرس تست پینگ واقعی (generate_204)</string>
+    <string name="section_system">بهینه‌سازی و حریم خصوصی</string>
+    <string name="battery_opt_label">معافیت از بهینه‌سازی باتری</string>
+    <string name="battery_opt_desc">برای پایداری تونل در پس‌زمینه</string>
+    <string name="zero_log_title">سیاست عدم ثبت لاگ (Zero-Log)</string>
+    <string name="zero_log_desc">هیچ‌یک از تاریخچه، DNS یا ترافیک کاربر ذخیره یا ارسال نمی‌شود.</string>
+
+    <!-- Notification, Tile, Widget -->
+    <string name="notification_channel_name">وضعیت اتصال VPN</string>
+    <string name="notification_channel_desc">نمایش وضعیت تونل، پینگ و سرعت لحظه‌ای</string>
+    <string name="tile_label">رها VPN</string>
+    <string name="widget_description">دکمه سریع اتصال و وضعیت رها VPN</string>
+    <string name="widget_tap_to_connect">برای اتصال ضربه بزنید</string>
+
+    <!-- Content descriptions -->
+    <string name="cd_connect_button">دکمه اتصال یا قطع VPN</string>
+    <string name="cd_favorite_toggle">نشان‌کردن به عنوان علاقه‌مندی</string>
+    <string name="cd_close_dialog">بستن پنجره</string>
+    <string name="cd_delete_item">حذف مورد</string>
+    <string name="cd_refresh">به‌روزرسانی</string>
+    <string name="cd_test_ping">تست پینگ واقعی</string>
+    <string name="cd_search">جست‌وجو</string>
+    <string name="cd_back">بازگشت</string>
+</resources>

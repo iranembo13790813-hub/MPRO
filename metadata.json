@@ -1,0 +1,6 @@
+{
+  "name": "رها VPN",
+  "description": "اپلیکیشن VPN و ضدفیلتر با پشتیبانی از VLESS، VMess، Trojan، Shadowsocks، Hysteria2، TUIC و WireGuard، تست پینگ واقعی هم‌زمان، اشتراک‌ها و تونل TUN.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
