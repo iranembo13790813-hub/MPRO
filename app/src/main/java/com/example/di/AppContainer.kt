@@ -17,6 +17,7 @@ class AppContainer(context: Context) {
         subscriptionDao = database.subscriptionDao()
     )
     val delayTestEngine: DelayTestEngine = DelayTestEngine()
-    val diagnosticsCollector: DiagnosticsCollector = DiagnosticsCollector(appContext, serverRepository)
+    val learningStore: com.example.ai.NetworkLearningStore = com.example.ai.NetworkLearningStore(appContext)
+    val diagnosticsCollector: DiagnosticsCollector = DiagnosticsCollector(appContext, serverRepository, learningStore)
     val aiDoctorRepository: AiDoctorRepository = AiDoctorRepository()
 }

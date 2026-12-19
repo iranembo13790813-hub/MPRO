@@ -139,6 +139,28 @@ class ServerRepository(
         ImportResult(generated.size, inserted)
     }
 
+    suspend fun insertValidatedIpBatch(
+        cidrsOrIps: List<String>,
+        targetCount: Int = 80,
+        port: Int = 443,
+        protocolLabel: String = "VLESS",
+        labelPrefix: String = "AI تأییدشده"
+    ): Pair<ImportResult, Int> = withContext(Dispatchers.IO) {
+        val batch = IpPoolManager.generateValidatedFromCidrs(
+            cidrsOrIps = cidrsOrIps,
+            targetCount = targetCount,
+            port = port,
+            protocolLabel = protocolLabel,
+            labelPrefix = labelPrefix
+        )
+        if (batch.entities.isEmpty()) {
+            return@withContext ImportResult(0, 0, "هیچ IP عمومی معتبری از رنج‌های پیشنهادی تأیید نشد.") to batch.rejectedCount
+        }
+        val insertedIds = serverDao.insertAllIgnore(batch.entities)
+        val inserted = insertedIds.count { it > 0L }
+        ImportResult(batch.entities.size, inserted) to batch.rejectedCount
+    }
+
     suspend fun ensureInitialIpPool(): Int = withContext(Dispatchers.IO) {
         if (serverDao.getServerCountOnce() == 0) {
             generateAndInsertIpPool(

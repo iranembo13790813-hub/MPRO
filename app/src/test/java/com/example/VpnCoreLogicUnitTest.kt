@@ -199,4 +199,114 @@ class VpnCoreLogicUnitTest {
             com.example.ai.AutoFixAction.fromRaw("UNKNOWN_THING")
         )
     }
+
+    @Test
+    fun `IpPoolManager strictly rejects private loopback and reserved IPv4 addresses`() {
+        val manager = com.example.data.parser.IpPoolManager
+        assertTrue(manager.isValidPublicRoutableIpv4("1.1.1.1"))
+        assertTrue(manager.isValidPublicRoutableIpv4("104.16.132.229"))
+        assertTrue(manager.isValidPublicRoutableIpv4("151.101.65.69"))
+
+        assertFalse(manager.isValidPublicRoutableIpv4("10.0.0.1"))
+        assertFalse(manager.isValidPublicRoutableIpv4("172.16.5.4"))
+        assertFalse(manager.isValidPublicRoutableIpv4("192.168.1.1"))
+        assertFalse(manager.isValidPublicRoutableIpv4("127.0.0.1"))
+        assertFalse(manager.isValidPublicRoutableIpv4("100.64.0.10"))
+        assertFalse(manager.isValidPublicRoutableIpv4("169.254.1.1"))
+        assertFalse(manager.isValidPublicRoutableIpv4("224.0.0.1"))
+        assertFalse(manager.isValidPublicRoutableIpv4("198.51.100.42"))
+        assertFalse(manager.isValidPublicRoutableIpv4("not-an-ip"))
+
+        val batch = manager.generateValidatedFromCidrs(
+            cidrsOrIps = listOf(
+                "10.0.0.0/24",        // rejected (private)
+                "192.168.1.5",        // rejected (private)
+                "1.0.0.0/8",          // rejected (too broad < /12)
+                "104.16.132.0/24",    // valid Cloudflare public CIDR
+                "151.101.1.0/24"      // valid Fastly public CIDR
+            ),
+            targetCount = 24,
+            port = 443,
+            seed = 7L
+        )
+        assertEquals(24, batch.entities.size)
+        assertEquals(3, batch.rejectedCount)
+        assertTrue(batch.entities.all { manager.isValidPublicRoutableIpv4(it.host) })
+        assertEquals(
+            com.example.data.parser.IpPoolProvider.CLOUDFLARE,
+            manager.matchProvider("104.16.132.229")
+        )
+    }
+
+    @Test
+    fun `OfflineDoctorEngine diagnoses lag and recommends learned best provider`() {
+        val learning = com.example.ai.NetworkLearningSummary(
+            trainingSamples = 45,
+            appliedFixesCount = 3,
+            providerStats = listOf(
+                com.example.ai.ProviderLearningStat(
+                    providerName = "CLOUDFLARE",
+                    displayNameFa = "Cloudflare",
+                    totalTests = 25,
+                    reachableCount = 23,
+                    emaPingMs = 74.0,
+                    bestPingMs = 58
+                ),
+                com.example.ai.ProviderLearningStat(
+                    providerName = "FASTLY",
+                    displayNameFa = "Fastly Anycast",
+                    totalTests = 20,
+                    reachableCount = 6,
+                    emaPingMs = 420.0,
+                    bestPingMs = 290
+                )
+            )
+        )
+        assertEquals("CLOUDFLARE", learning.bestProvider?.providerName)
+
+        val snapshot = com.example.ai.AppDiagnosticsSnapshot(
+            vpnPhase = "DISCONNECTED",
+            lastVpnError = null,
+            vpnPermissionGranted = false,
+            notificationPermissionGranted = true,
+            batteryOptimizationIgnored = false,
+            networkType = "Wi-Fi",
+            isNativeCoreLoaded = false,
+            coreName = "TUN Local Engine",
+            totalIps = 20,
+            testedIps = 15,
+            reachableIps = 4,
+            deadIps = 11,
+            avgPingMs = 340,
+            minPingMs = 110,
+            dnsProvider = "CLOUDFLARE_DOH",
+            killSwitch = false,
+            blockIpv6Leak = true,
+            autoFailover = false,
+            fragmentEnabled = false,
+            fragmentLength = "100-200",
+            preferredProtocol = "AUTO",
+            testConcurrency = 60,
+            testTimeoutMs = 7000,
+            testUrl = "https://www.gstatic.com/generate_204",
+            splitTunnelCount = 0,
+            learningContext = learning.toPromptContext(),
+            recentEvents = emptyList()
+        )
+
+        val report = com.example.ai.OfflineDoctorEngine.runDiagnostics(snapshot, learning)
+        assertTrue(report.isOfflineReport)
+        assertTrue(report.healthScore < 60)
+        assertTrue(report.issues.any { it.action == com.example.ai.AutoFixAction.REQUEST_VPN_PERMISSION })
+        assertTrue(report.issues.any { it.action == com.example.ai.AutoFixAction.IMPORT_AI_VERIFIED_IPS })
+        assertTrue(report.issues.any { it.action == com.example.ai.AutoFixAction.RETRAIN_AND_OPTIMIZE })
+        assertTrue(report.issues.any { it.action == com.example.ai.AutoFixAction.CLEANUP_DEAD_DUPLICATES })
+
+        val discovery = com.example.ai.OfflineDoctorEngine.discoverIps(learning)
+        assertTrue(discovery.cidrs.isNotEmpty())
+        assertTrue(discovery.rationale.contains("Cloudflare"))
+
+        val reply = com.example.ai.OfflineDoctorEngine.answerQuestion("چرا پینگ و لگ بالاست؟", snapshot, learning)
+        assertTrue(reply.contains("340ms"))
+    }
 }

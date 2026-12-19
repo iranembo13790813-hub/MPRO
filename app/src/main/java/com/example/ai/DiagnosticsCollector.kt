@@ -19,7 +19,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  */
 class DiagnosticsCollector(
     private val context: Context,
-    private val repository: ServerRepository
+    private val repository: ServerRepository,
+    private val learningStore: NetworkLearningStore
 ) {
 
     private val recentEvents = CopyOnWriteArrayList<String>()
@@ -88,6 +89,7 @@ class DiagnosticsCollector(
             testTimeoutMs = settings.testTimeoutMs,
             testUrl = settings.testUrl,
             splitTunnelCount = settings.splitTunnelPackages.size,
+            learningContext = learningStore.currentSummary().toPromptContext(),
             recentEvents = recentEvents.toList()
         )
     }

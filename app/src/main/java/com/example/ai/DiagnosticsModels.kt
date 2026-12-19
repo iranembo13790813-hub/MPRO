@@ -1,5 +1,42 @@
 package com.example.ai
 
+enum class AiEngineModel(
+    val modelId: String,
+    val displayNameFa: String,
+    val badgeFa: String,
+    val isOffline: Boolean,
+    val descriptionFa: String
+) {
+    GEMINI_HYDROGEN(
+        modelId = "gemini-4-hydrogen",
+        displayNameFa = "Gemini Hydrogen",
+        badgeFa = "آنلاین • هوشمندترین",
+        isOffline = false,
+        descriptionFa = "تحلیل عمیق فنی، کشف رنج IP و گفت‌وگو (با Fallback خودکار)"
+    ),
+    GEMINI_FLASH(
+        modelId = "gemini-3.8-flash",
+        displayNameFa = "Gemini Flash",
+        badgeFa = "آنلاین • متعادل",
+        isOffline = false,
+        descriptionFa = "تحلیل سریع و دقیق مشکلات اتصال و بهینه‌سازی تنظیمات"
+    ),
+    GEMINI_FLASH_LITE(
+        modelId = "gemini-3.5-flash-lite",
+        displayNameFa = "Gemini Flash-Lite",
+        badgeFa = "آنلاین • فوق‌سریع",
+        isOffline = false,
+        descriptionFa = "پاسخ فوری با مصرف بسیار کم داده و تأخیر حداقل"
+    ),
+    OFFLINE_SMART_ENGINE(
+        modelId = "local-adaptive-v2",
+        displayNameFa = "موتور آفلاین هوشمند",
+        badgeFa = "آفلاین • بدون اینترنت",
+        isOffline = true,
+        descriptionFa = "تحلیل و رفع مشکلات بر پایه قوانین فنی و یادگیری آمار واقعی شبکه"
+    )
+}
+
 enum class DiagnosticSeverity {
     CRITICAL,
     WARNING,
@@ -8,8 +45,10 @@ enum class DiagnosticSeverity {
 
 enum class AutoFixAction(val labelFa: String) {
     CLEANUP_DEAD_DUPLICATES("حذف IPهای مرده و تکراری"),
-    REPLENISH_IP_POOL("افزودن ۲۰۰ IP عمومی جدید"),
+    REPLENISH_IP_POOL("افزودن ۲۰۰ IP عمومی تأییدشده"),
+    IMPORT_AI_VERIFIED_IPS("دریافت و اعتبارسنجی IPهای جدید با AI"),
     TEST_AND_CONNECT_FASTEST("تست واقعی و اتصال به سریع‌ترین IP"),
+    RETRAIN_AND_OPTIMIZE("آموزش و بهینه‌سازی از تست واقعی"),
     ENABLE_FRAGMENT("فعال‌سازی Fragment بهینه"),
     OPTIMIZE_DNS_CLOUDFLARE("تنظیم DNS امن Cloudflare DoH"),
     OPTIMIZE_DNS_QUAD9("تنظیم DNS امن Quad9 DoT"),
@@ -31,6 +70,13 @@ enum class AutoFixAction(val labelFa: String) {
         }
     }
 }
+
+data class AiIpDiscoveryResult(
+    val engineLabel: String,
+    val cidrs: List<String>,
+    val port: Int,
+    val rationale: String
+)
 
 data class AppDiagnosticsSnapshot(
     val vpnPhase: String,
@@ -58,6 +104,7 @@ data class AppDiagnosticsSnapshot(
     val testTimeoutMs: Int,
     val testUrl: String,
     val splitTunnelCount: Int,
+    val learningContext: String = "",
     val recentEvents: List<String>
 ) {
     fun toCompactPromptText(): String = buildString {
@@ -76,6 +123,9 @@ data class AppDiagnosticsSnapshot(
         appendLine("preferredProtocol=$preferredProtocol")
         appendLine("testConcurrency=$testConcurrency, testTimeoutMs=$testTimeoutMs, testUrl=$testUrl")
         appendLine("splitTunnelCount=$splitTunnelCount")
+        if (learningContext.isNotBlank()) {
+            appendLine("learnedTelemetry=($learningContext)")
+        }
         if (recentEvents.isNotEmpty()) {
             appendLine("recentEvents=${recentEvents.joinToString(" | ")}")
         }
@@ -95,6 +145,8 @@ data class DiagnosticReport(
     val healthScore: Int,
     val summary: String,
     val issues: List<DiagnosticIssue>,
+    val engineLabel: String = AiEngineModel.GEMINI_HYDROGEN.displayNameFa,
+    val isOfflineReport: Boolean = false,
     val generatedAtMs: Long = System.currentTimeMillis()
 )
 
@@ -102,12 +154,13 @@ data class AiChatMessage(
     val id: String,
     val isUser: Boolean,
     val text: String,
-    val isStreaming: Boolean = false
+    val isStreaming: Boolean = false,
+    val engineLabel: String = ""
 )
 
 sealed interface AiDoctorUiState {
     data object Idle : AiDoctorUiState
     data object Scanning : AiDoctorUiState
     data class ReportReady(val report: DiagnosticReport) : AiDoctorUiState
-    data class Error(val message: String) : AiDoctorUiState
+    data class Error(val message: String, val canRunOfflineFallback: Boolean = false) : AiDoctorUiState
 }

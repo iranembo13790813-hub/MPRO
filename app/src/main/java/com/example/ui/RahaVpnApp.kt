@@ -88,6 +88,10 @@ fun RahaVpnApp(viewModel: MainViewModel = viewModel()) {
     val subscriptions by viewModel.subscriptions.collectAsStateWithLifecycle()
     val isSyncingSubs by viewModel.isSyncingSubs.collectAsStateWithLifecycle()
     val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
+    val selectedAiEngine by viewModel.selectedAiEngine.collectAsStateWithLifecycle()
+    val learningSummary by viewModel.learningSummary.collectAsStateWithLifecycle()
+    val isAiDiscoveringIps by viewModel.isAiDiscoveringIps.collectAsStateWithLifecycle()
+    val lastAiDiscoveryNote by viewModel.lastAiDiscoveryNote.collectAsStateWithLifecycle()
     val aiDoctorState by viewModel.aiDoctorState.collectAsStateWithLifecycle()
     val aiChatMessages by viewModel.aiChatMessages.collectAsStateWithLifecycle()
     val isAiChatBusy by viewModel.isAiChatBusy.collectAsStateWithLifecycle()
@@ -238,10 +242,20 @@ fun RahaVpnApp(viewModel: MainViewModel = viewModel()) {
                         )
                         RahaTab.AI_DOCTOR -> AiDoctorScreen(
                             uiState = aiDoctorState,
+                            selectedEngine = selectedAiEngine,
+                            learningSummary = learningSummary,
+                            isDiscoveringIps = isAiDiscoveringIps,
+                            lastDiscoveryNote = lastAiDiscoveryNote,
                             chatMessages = aiChatMessages,
                             isChatBusy = isAiChatBusy,
                             chatError = aiChatError,
+                            onSelectEngine = viewModel::selectAiEngine,
                             onRunScan = viewModel::runAiDiagnostics,
+                            onRunOfflineFallback = viewModel::runOfflineDiagnosticsFallback,
+                            onDiscoverIps = {
+                                viewModel.discoverAndTestIpsWithAi { vpnPermissionLauncher.launch(it) }
+                            },
+                            onResetLearning = viewModel::resetAiLearning,
                             onApplyIssueFix = { issue ->
                                 viewModel.applyDiagnosticFix(
                                     issue = issue,

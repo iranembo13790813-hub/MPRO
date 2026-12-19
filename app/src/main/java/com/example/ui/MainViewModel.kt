@@ -14,8 +14,11 @@ import androidx.paging.cachedIn
 import com.example.RahaVpnApplication
 import com.example.ai.AiChatMessage
 import com.example.ai.AiDoctorUiState
+import com.example.ai.AiEngineModel
 import com.example.ai.AutoFixAction
 import com.example.ai.DiagnosticIssue
+import com.example.ai.NetworkLearningSummary
+import com.example.ai.OfflineDoctorEngine
 import com.example.data.local.ServerEntity
 import com.example.data.local.SubscriptionEntity
 import com.example.data.model.AppSettings
@@ -61,6 +64,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = app.container.serverRepository
     private val settingsStore = app.container.settingsDataStore
     private val delayEngine = app.container.delayTestEngine
+    private val learningStore = app.container.learningStore
     private val diagnosticsCollector = app.container.diagnosticsCollector
     private val aiDoctorRepo = app.container.aiDoctorRepository
 
@@ -106,7 +110,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _isSyncingSubs = MutableStateFlow(false)
     val isSyncingSubs: StateFlow<Boolean> = _isSyncingSubs.asStateFlow()
 
-    // AI Doctor state
+    // AI Doctor & Adaptive Learning state
+    private val _selectedAiEngine = MutableStateFlow(AiEngineModel.GEMINI_HYDROGEN)
+    val selectedAiEngine: StateFlow<AiEngineModel> = _selectedAiEngine.asStateFlow()
+
+    val learningSummary: StateFlow<NetworkLearningSummary> = learningStore.summaryFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), NetworkLearningSummary())
+
+    private val _isAiDiscoveringIps = MutableStateFlow(false)
+    val isAiDiscoveringIps: StateFlow<Boolean> = _isAiDiscoveringIps.asStateFlow()
+
+    private val _lastAiDiscoveryNote = MutableStateFlow<String?>(null)
+    val lastAiDiscoveryNote: StateFlow<String?> = _lastAiDiscoveryNote.asStateFlow()
+
     private val _aiDoctorState = MutableStateFlow<AiDoctorUiState>(AiDoctorUiState.Idle)
     val aiDoctorState: StateFlow<AiDoctorUiState> = _aiDoctorState.asStateFlow()
 
@@ -209,6 +225,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 samplesPerServer = 2
             ) { server, result ->
                 repo.saveTestResult(result, server.failCount)
+                learningStore.recordTestOutcome(server.host, result.isReachable, result.avgPingMs)
             }
 
             val best = repo.getBestServer(preferredProtocol = currentSettings.preferredProtocol?.displayName)
@@ -288,28 +305,115 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // AI Doctor: Real Firebase AI Logic Diagnostics
+    // AI Doctor: Multi-Model Online (Firebase AI Logic) + Offline Smart Engine
+    fun selectAiEngine(engine: AiEngineModel) {
+        _selectedAiEngine.value = engine
+        _aiChatError.value = null
+    }
+
     fun runAiDiagnostics() {
+        val engine = _selectedAiEngine.value
         viewModelScope.launch {
             _aiDoctorState.value = AiDoctorUiState.Scanning
             try {
                 val snapshot = diagnosticsCollector.collect(settingsStore.currentSettings())
-                val report = aiDoctorRepo.runDiagnostics(snapshot)
+                val learning = learningStore.currentSummary()
+                val report = aiDoctorRepo.runDiagnostics(engine, snapshot, learning)
                 _aiDoctorState.value = AiDoctorUiState.ReportReady(report)
-                diagnosticsCollector.recordEvent("اسکن AI کامل شد (امتیاز سلامت: ${report.healthScore})")
+                diagnosticsCollector.recordEvent("اسکن ${report.engineLabel} کامل شد (سلامت: ${report.healthScore})")
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "AI diagnostics timed out", e)
                 _aiDoctorState.value = AiDoctorUiState.Error(
-                    "زمان بررسی هوش مصنوعی به پایان رسید. اتصال اینترنت را بررسی و دوباره تلاش کنید."
+                    message = "زمان بررسی مدل ابری به پایان رسید. می‌توانید همین تحلیل را آفلاین اجرا کنید.",
+                    canRunOfflineFallback = true
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "AI diagnostics failed", e)
+                val canFallback = aiDoctorRepo.isNetworkOfflineError(e)
                 _aiDoctorState.value = AiDoctorUiState.Error(
-                    e.localizedMessage ?: "خطا در ارتباط با هوش مصنوعی."
+                    message = e.localizedMessage ?: "خطا در ارتباط با هوش مصنوعی.",
+                    canRunOfflineFallback = canFallback
                 )
             }
+        }
+    }
+
+    fun runOfflineDiagnosticsFallback() {
+        viewModelScope.launch {
+            _aiDoctorState.value = AiDoctorUiState.Scanning
+            val snapshot = diagnosticsCollector.collect(settingsStore.currentSettings())
+            val learning = learningStore.currentSummary()
+            val report = OfflineDoctorEngine.runDiagnostics(snapshot, learning)
+            _aiDoctorState.value = AiDoctorUiState.ReportReady(report)
+            diagnosticsCollector.recordEvent("تحلیل آفلاین هوشمند اجرا شد (سلامت: ${report.healthScore})")
+        }
+    }
+
+    fun discoverAndTestIpsWithAi(onNeedPermission: (Intent) -> Unit) {
+        if (_isAiDiscoveringIps.value) return
+        val engine = _selectedAiEngine.value
+        viewModelScope.launch {
+            _isAiDiscoveringIps.value = true
+            _lastAiDiscoveryNote.value = null
+            try {
+                val snapshot = diagnosticsCollector.collect(settingsStore.currentSettings())
+                val learning = learningStore.currentSummary()
+                val discovery = aiDoctorRepo.discoverVerifiedIps(engine, snapshot, learning)
+                val (importRes, rejectedCount) = repo.insertValidatedIpBatch(
+                    cidrsOrIps = discovery.cidrs,
+                    targetCount = 80,
+                    port = discovery.port,
+                    labelPrefix = "AI تأییدشده"
+                )
+                val note = "${discovery.engineLabel}: ${importRes.insertedCount} IP عمومی معتبر افزوده شد" +
+                    (if (rejectedCount > 0) " ($rejectedCount مورد نامعتبر/خصوصی رد شد)" else "") +
+                    " — ${discovery.rationale}"
+                _lastAiDiscoveryNote.value = note
+                emitMessage("${importRes.insertedCount} IP معتبر جدید دریافت شد. در حال تست واقعی…")
+                diagnosticsCollector.recordEvent(note)
+                if (importRes.parsedCount > 0) {
+                    scanAndConnectFastestIp(onNeedPermission)
+                }
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "AI IP discovery timed out", e)
+                _lastAiDiscoveryNote.value = "زمان دریافت IP با مدل ابری تمام شد؛ از موتور آفلاین برای تولید IP تأییدشده استفاده کنید."
+                emitMessage("زمان دریافت IP تمام شد.")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "AI IP discovery failed", e)
+                if (aiDoctorRepo.isNetworkOfflineError(e)) {
+                    val learning = learningStore.currentSummary()
+                    val offlineDiscovery = OfflineDoctorEngine.discoverIps(learning)
+                    val (importRes, rejectedCount) = repo.insertValidatedIpBatch(
+                        cidrsOrIps = offlineDiscovery.cidrs,
+                        targetCount = 80,
+                        port = offlineDiscovery.port,
+                        labelPrefix = "آفلاین تأییدشده"
+                    )
+                    val note = "${offlineDiscovery.engineLabel} (آفلاین): ${importRes.insertedCount} IP عمومی افزوده شد" +
+                        (if (rejectedCount > 0) " ($rejectedCount مورد رد شد)" else "") +
+                        " — ${offlineDiscovery.rationale}"
+                    _lastAiDiscoveryNote.value = note
+                    emitMessage("${importRes.insertedCount} IP عمومی توسط موتور آفلاین افزوده شد.")
+                } else {
+                    val errText = e.localizedMessage ?: "خطا در دریافت IP با هوش مصنوعی."
+                    _lastAiDiscoveryNote.value = errText
+                    emitMessage(errText)
+                }
+            } finally {
+                _isAiDiscoveringIps.value = false
+            }
+        }
+    }
+
+    fun resetAiLearning() {
+        viewModelScope.launch {
+            learningStore.resetLearning()
+            _lastAiDiscoveryNote.value = null
+            emitMessage("حافظه آموزشی شبکه بازنشانی شد.")
         }
     }
 
@@ -355,10 +459,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 emitMessage("${res.deadRemoved} IP مرده و ${res.duplicatesRemoved} تکراری حذف شد.")
             }
             AutoFixAction.REPLENISH_IP_POOL -> {
-                val res = repo.generateAndInsertIpPool(IpPoolProvider.ALL, count = 200, port = 443)
-                emitMessage("${res.insertedCount} IP عمومی تازه اضافه شد.")
+                val preferred = learningStore.recommendedProvider()
+                val res = repo.generateAndInsertIpPool(preferred, count = 200, port = 443)
+                emitMessage("${res.insertedCount} IP عمومی تأییدشده (${preferred.displayNameFa}) اضافه شد.")
+            }
+            AutoFixAction.IMPORT_AI_VERIFIED_IPS -> {
+                discoverAndTestIpsWithAi(onNeedVpnPermission)
             }
             AutoFixAction.TEST_AND_CONNECT_FASTEST -> {
+                scanAndConnectFastestIp(onNeedVpnPermission)
+            }
+            AutoFixAction.RETRAIN_AND_OPTIMIZE -> {
+                val preferred = learningStore.recommendedProvider()
+                repo.generateAndInsertIpPool(preferred, count = 80, port = 443)
+                settingsStore.setFragmentEnabled(true)
+                settingsStore.setTestConcurrency(120)
+                settingsStore.setTestTimeoutMs(3500)
                 scanAndConnectFastestIp(onNeedVpnPermission)
             }
             AutoFixAction.ENABLE_FRAGMENT -> {
@@ -411,6 +527,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             AutoFixAction.NONE -> Unit
         }
+        if (action.isExecutableAutomatically) {
+            learningStore.recordFixApplied()
+        }
         diagnosticsCollector.recordEvent("اصلاح خودکار اجرا شد: ${action.name}")
     }
 
@@ -432,6 +551,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val trimmed = text.trim()
         if (trimmed.isEmpty() || _isAiChatBusy.value) return
 
+        val engine = _selectedAiEngine.value
         val userMsg = AiChatMessage(
             id = UUID.randomUUID().toString(),
             isUser = true,
@@ -443,7 +563,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             id = assistantId,
             isUser = false,
             text = "",
-            isStreaming = true
+            isStreaming = true,
+            engineLabel = engine.displayNameFa
         )
         _aiChatError.value = null
         _isAiChatBusy.value = true
@@ -451,9 +572,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 val snapshot = diagnosticsCollector.collect(settingsStore.currentSettings())
-                val finalReply = aiDoctorRepo.sendTroubleshootingMessage(
+                val learning = learningStore.currentSummary()
+                val (finalReply, usedLabel) = aiDoctorRepo.sendTroubleshootingMessage(
+                    engine = engine,
                     userMessage = trimmed,
                     snapshot = snapshot,
+                    learning = learning,
                     history = historySnapshot,
                     onPartial = { partial ->
                         _aiChatMessages.update { list ->
@@ -465,13 +589,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 _aiChatMessages.update { list ->
                     list.map {
-                        if (it.id == assistantId) it.copy(text = finalReply, isStreaming = false) else it
+                        if (it.id == assistantId) it.copy(text = finalReply, isStreaming = false, engineLabel = usedLabel) else it
                     }
                 }
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "AI chat timed out", e)
                 _aiChatMessages.update { list -> list.filterNot { it.id == assistantId && it.text.isBlank() } }
-                _aiChatError.value = "زمان پاسخ‌گویی به پایان رسید. دوباره تلاش کنید."
+                _aiChatError.value = "زمان پاسخ‌گویی مدل ابری تمام شد. می‌توانید «موتور آفلاین هوشمند» را انتخاب کنید."
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -547,6 +671,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 measureThroughput = true
             )
             repo.saveTestResult(result, server.failCount)
+            learningStore.recordTestOutcome(server.host, result.isReachable, result.avgPingMs)
             if (vpnState.value.activeServerId == server.id && result.isReachable) {
                 VpnStateManager.updatePing(result.avgPingMs)
             }
@@ -593,6 +718,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 samplesPerServer = 2
             ) { server, result ->
                 repo.saveTestResult(result, server.failCount)
+                learningStore.recordTestOutcome(server.host, result.isReachable, result.avgPingMs)
             }
             val prog = testProgress.value
             emitMessage("تست پایان یافت: ${prog.reachableCount} فعال، ${prog.failedCount} بدون پاسخ")
