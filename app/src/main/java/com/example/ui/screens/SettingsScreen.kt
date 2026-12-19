@@ -60,6 +60,7 @@ import com.example.data.model.InstalledAppInfo
 import com.example.data.model.SplitTunnelMode
 import com.example.data.model.ThemeMode
 import com.example.data.model.VpnProtocol
+import com.example.ui.components.CloudAccountCard
 import com.example.ui.theme.LocalRahaColors
 import kotlin.math.roundToInt
 
@@ -101,6 +102,11 @@ fun SettingsScreen(
                 text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineMedium
             )
+        }
+
+        // Firebase Cloud Sync & Google Sign-In
+        item {
+            CloudAccountCard(settings = settings)
         }
 
         // Appearance

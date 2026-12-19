@@ -258,6 +258,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    suspend fun generateActiveSingBoxConfigJson(): String {
+        val currentSettings = settingsStore.currentSettings()
+        val server = vpnState.value.activeServerId?.let { repo.getServerById(it) }
+            ?: currentSettings.selectedServerId?.let { repo.getServerById(it) }
+            ?: repo.getBestServer()
+            ?: return "// هنوز هیچ IP یا سروری انتخاب نشده است."
+        return com.example.data.parser.SingBoxConfigGenerator.generate(server, currentSettings)
+    }
+
     fun selectAndConnectServer(server: ServerEntity, onNeedPermission: (Intent) -> Unit) {
         viewModelScope.launch {
             settingsStore.setAutoMode(false)

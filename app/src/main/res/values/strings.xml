@@ -128,4 +128,15 @@
     <string name="cd_test_ping">تست پینگ واقعی</string>
     <string name="cd_search">جست‌وجو</string>
     <string name="cd_back">بازگشت</string>
+
+    <!-- Firebase Cloud Sync & Google Sign-In -->
+    <string name="cloud_section_title">حساب کاربری و همگام‌سازی ابری (Firebase)</string>
+    <string name="cloud_signed_out_desc">برای ذخیره و همگام‌سازی سرورهای منتخب، اشتراک‌ها و تنظیمات در Firebase، با حساب گوگل وارد شوید.</string>
+    <string name="cloud_sign_in_google">ورود با حساب گوگل</string>
+    <string name="cloud_sign_out">خروج از حساب</string>
+    <string name="cloud_sync_upload">ذخیره در Firebase</string>
+    <string name="cloud_sync_restore">بازیابی از Firebase</string>
+    <string name="cloud_synced_servers">سرور ابری: %d</string>
+    <string name="cloud_synced_subs">اشتراک ابری: %d</string>
+    <string name="cloud_connected_badge">متصل به Firebase</string>
 </resources>

@@ -74,10 +74,13 @@ fun SubscriptionsScreen(
     onDeleteSubscription: (SubscriptionEntity) -> Unit,
     onCleanupServers: () -> Unit,
     onSetAutoUpdateHours: (Int) -> Unit,
+    onGenerateConfigPreview: suspend () -> String,
     modifier: Modifier = Modifier
 ) {
     val rahaColors = LocalRahaColors.current
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     var showAddDialog by remember { mutableStateOf(false) }
+    var configPreviewJson by remember { mutableStateOf<String?>(null) }
 
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
@@ -227,15 +230,62 @@ fun SubscriptionsScreen(
                             fontWeight = FontWeight.SemiBold,
                             color = if (isNativeCoreLoaded) rahaColors.connected else rahaColors.connecting
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "برای فعال‌سازی رمزگذاری کامل VLESS/VMess/Trojan/Hysteria2/Reality/TUIC/WireGuard، فایل libbox.aar (از مخزن SagerNet/sing-box) را در مسیر app/libs/ قرار داده و دوباره Build بگیرید.",
+                            text = "پل اتصال خودکار به libbox.aar فعال است و app/build.gradle.kts آماده است. با قرار دادن libbox.aar رسمی (از SagerNet/sing-box) در مسیر app/libs/، هسته به‌صورت خودکار شناسایی و فعال می‌شود.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedButton(
+                            onClick = { configPreviewJson = "" },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("preview_singbox_config_button")
+                        ) {
+                            Text("مشاهده و کپی کانفیگ sing-box (JSON)")
+                        }
                     }
                 }
             }
+        }
+
+        if (configPreviewJson != null) {
+            androidx.compose.runtime.LaunchedEffect(configPreviewJson) {
+                if (configPreviewJson!!.isEmpty()) {
+                    configPreviewJson = onGenerateConfigPreview()
+                }
+            }
+            AlertDialog(
+                onDismissRequest = { configPreviewJson = null },
+                title = { Text("کانفیگ زنده sing-box (JSON)") },
+                text = {
+                    androidx.compose.foundation.lazy.LazyColumn(
+                        modifier = Modifier.fillMaxWidth().height(280.dp)
+                    ) {
+                        item {
+                            LtrMonoText(
+                                text = configPreviewJson.orEmpty().ifBlank { "در حال تولید…" },
+                                fontSizeSp = 10,
+                                maxLines = 200
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    Button(onClick = {
+                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(configPreviewJson.orEmpty()))
+                        configPreviewJson = null
+                    }) {
+                        Text("کپی و بستن")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { configPreviewJson = null }) {
+                        Text("بستن")
+                    }
+                }
+            )
         }
 
         FloatingActionButton(

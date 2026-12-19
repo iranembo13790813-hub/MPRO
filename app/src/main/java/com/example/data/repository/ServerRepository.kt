@@ -61,6 +61,7 @@ class ServerRepository(
     fun observeSubscriptions(): Flow<List<SubscriptionEntity>> = subscriptionDao.observeAll()
 
     suspend fun getAllServersOnce(): List<ServerEntity> = serverDao.getAllServersOnce()
+    suspend fun getAllSubscriptionsOnce(): List<SubscriptionEntity> = subscriptionDao.getAllOnce()
     suspend fun getServerById(id: Long): ServerEntity? = serverDao.getServerById(id)
 
     suspend fun getBestServer(excludeId: Long? = null, preferredProtocol: String? = null): ServerEntity? {
@@ -69,6 +70,36 @@ class ServerRepository(
 
     suspend fun setFavorite(id: Long, favorite: Boolean) = serverDao.setFavorite(id, favorite)
     suspend fun deleteServer(id: Long) = serverDao.deleteById(id)
+
+    suspend fun insertServersFromCloud(servers: List<ServerEntity>): Int = withContext(Dispatchers.IO) {
+        if (servers.isEmpty()) return@withContext 0
+        val inserted = serverDao.insertAllIgnore(servers)
+        inserted.count { it > 0L }
+    }
+
+    suspend fun upsertSubscriptionFromCloud(name: String, url: String, enabled: Boolean): Boolean =
+        withContext(Dispatchers.IO) {
+            val normalizedUrl = url.trim()
+            if (!normalizedUrl.startsWith("http://") && !normalizedUrl.startsWith("https://")) {
+                return@withContext false
+            }
+            val existing = subscriptionDao.getAllOnce().firstOrNull { it.url == normalizedUrl }
+            if (existing != null) {
+                subscriptionDao.updateInfo(existing.id, name.ifBlank { existing.name }, normalizedUrl)
+                subscriptionDao.setEnabled(existing.id, enabled)
+                false
+            } else {
+                runCatching {
+                    subscriptionDao.insert(
+                        SubscriptionEntity(
+                            name = name.trim().ifEmpty { normalizedUrl.substringAfter("://").substringBefore("/") },
+                            url = normalizedUrl,
+                            isEnabled = enabled
+                        )
+                    )
+                }.isSuccess
+            }
+        }
 
     suspend fun getServerCountOnce(): Int = serverDao.getServerCountOnce()
     suspend fun getTestedServerCountOnce(): Int = serverDao.getTestedServerCountOnce()

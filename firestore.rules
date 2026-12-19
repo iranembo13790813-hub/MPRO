@@ -1,0 +1,161 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper functions ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidServer(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'name', 'protocol', 'host', 'port', 'rawUri',
+          'countryCode', 'countryNameFa', 'favorite', 'pingMs', 'score',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'name', 'protocol', 'host', 'port', 'rawUri',
+          'countryCode', 'countryNameFa', 'favorite', 'pingMs', 'score',
+          'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.protocol is string && data.protocol.size() >= 1 && data.protocol.size() <= 32
+        && data.host is string && data.host.size() >= 1 && data.host.size() <= 255
+        && data.port is int && data.port >= 1 && data.port <= 65535
+        && data.rawUri is string && data.rawUri.size() >= 1 && data.rawUri.size() <= 4096
+        && data.countryCode is string && data.countryCode.size() >= 2 && data.countryCode.size() <= 4
+        && data.countryNameFa is string && data.countryNameFa.size() <= 80
+        && data.favorite is bool
+        && data.pingMs is int && data.pingMs >= -1 && data.pingMs <= 60000
+        && data.score is number && data.score >= 0 && data.score <= 1000
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSubscription(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'name', 'url', 'enabled', 'serverCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'name', 'url', 'enabled', 'serverCount', 'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 1024
+        && data.url.matches('^https?://.*')
+        && data.enabled is bool
+        && data.serverCount is int && data.serverCount >= 0 && data.serverCount <= 100000
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPreferences(data, userId) {
+      return data.keys().hasOnly([
+          'userId', 'themeMode', 'dnsProvider', 'customDnsUrl', 'preferredProtocol',
+          'killSwitch', 'blockIpv6Leak', 'autoFailover', 'fragmentEnabled', 'fragmentLength',
+          'testConcurrency', 'testTimeoutMs', 'testUrl', 'autoUpdateHours',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasAll([
+          'userId', 'themeMode', 'dnsProvider', 'customDnsUrl', 'preferredProtocol',
+          'killSwitch', 'blockIpv6Leak', 'autoFailover', 'fragmentEnabled', 'fragmentLength',
+          'testConcurrency', 'testTimeoutMs', 'testUrl', 'autoUpdateHours',
+          'createdAt', 'updatedAt'
+        ])
+        && data.userId is string && data.userId == userId
+        && data.themeMode in ['DARK', 'LIGHT', 'SYSTEM']
+        && data.dnsProvider in ['CLOUDFLARE_DOH', 'GOOGLE_DOH', 'QUAD9_DOT', 'ADGUARD_DOH', 'CUSTOM']
+        && data.customDnsUrl is string && data.customDnsUrl.size() <= 512
+        && data.preferredProtocol is string && data.preferredProtocol.size() <= 32
+        && data.killSwitch is bool
+        && data.blockIpv6Leak is bool
+        && data.autoFailover is bool
+        && data.fragmentEnabled is bool
+        && data.fragmentLength is string && data.fragmentLength.size() <= 32
+        && data.testConcurrency is int && data.testConcurrency >= 50 && data.testConcurrency <= 200
+        && data.testTimeoutMs is int && data.testTimeoutMs >= 1500 && data.testTimeoutMs <= 10000
+        && data.testUrl is string && data.testUrl.size() >= 1 && data.testUrl.size() <= 512
+        && data.autoUpdateHours is int && data.autoUpdateHours >= 0 && data.autoUpdateHours <= 72
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- User-scoped subcollections ---
+    match /users/{userId}/servers/{serverId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isValidId(serverId)
+        && isValidServer(incoming(), userId);
+      allow update: if isOwner(userId)
+        && isValidId(serverId)
+        && isValidServer(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'protocol', 'host', 'port', 'rawUri',
+          'countryCode', 'countryNameFa', 'favorite', 'pingMs', 'score', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/subscriptions/{subId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && isValidId(subId)
+        && isValidSubscription(incoming(), userId);
+      allow update: if isOwner(userId)
+        && isValidId(subId)
+        && isValidSubscription(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'url', 'enabled', 'serverCount', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+
+    match /users/{userId}/settings/{settingId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && settingId == 'preferences'
+        && isValidPreferences(incoming(), userId);
+      allow update: if isOwner(userId)
+        && settingId == 'preferences'
+        && isValidPreferences(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'themeMode', 'dnsProvider', 'customDnsUrl', 'preferredProtocol',
+          'killSwitch', 'blockIpv6Leak', 'autoFailover', 'fragmentEnabled', 'fragmentLength',
+          'testConcurrency', 'testTimeoutMs', 'testUrl', 'autoUpdateHours', 'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+    }
+  }
+}

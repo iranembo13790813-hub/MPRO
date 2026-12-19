@@ -277,7 +277,8 @@ fun RahaVpnApp(viewModel: MainViewModel = viewModel()) {
                             onSyncAll = viewModel::syncAllSubscriptions,
                             onDeleteSubscription = viewModel::deleteSubscription,
                             onCleanupServers = viewModel::cleanupServers,
-                            onSetAutoUpdateHours = viewModel::setAutoUpdateHours
+                            onSetAutoUpdateHours = viewModel::setAutoUpdateHours,
+                            onGenerateConfigPreview = viewModel::generateActiveSingBoxConfigJson
                         )
                         RahaTab.SETTINGS -> SettingsScreen(
                             settings = settings,

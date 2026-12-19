@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "CloudServer": {
+      "title": "CloudServer",
+      "description": "A user's saved or favorite VPN server / Anycast IP synced to Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "name": { "type": "string", "description": "Display label for the server or IP." },
+        "protocol": { "type": "string", "description": "VPN protocol name (e.g., VLESS, VMess, Trojan)." },
+        "host": { "type": "string", "description": "Hostname or IPv4/IPv6 endpoint address." },
+        "port": { "type": "integer", "description": "Server port (1-65535)." },
+        "rawUri": { "type": "string", "description": "Original config URI or IP endpoint string." },
+        "countryCode": { "type": "string", "description": "ISO country code (e.g., DE, US, CF)." },
+        "countryNameFa": { "type": "string", "description": "Localized Persian country name." },
+        "favorite": { "type": "boolean", "description": "Whether the server is marked as favorite." },
+        "pingMs": { "type": "integer", "description": "Last measured real delay in milliseconds (-1 if untested)." },
+        "score": { "type": "number", "description": "Composite server quality score." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server last update timestamp." }
+      },
+      "required": ["userId", "name", "protocol", "host", "port", "rawUri", "countryCode", "countryNameFa", "favorite", "pingMs", "score", "createdAt", "updatedAt"]
+    },
+    "CloudSubscription": {
+      "title": "CloudSubscription",
+      "description": "A user's VPN subscription feed URL synced across devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "name": { "type": "string", "description": "Display name for the subscription." },
+        "url": { "type": "string", "description": "HTTP(S) subscription feed URL." },
+        "enabled": { "type": "boolean", "description": "Whether the subscription is enabled." },
+        "serverCount": { "type": "integer", "description": "Number of servers imported from this feed." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server last update timestamp." }
+      },
+      "required": ["userId", "name", "url", "enabled", "serverCount", "createdAt", "updatedAt"]
+    },
+    "CloudPreferences": {
+      "title": "CloudPreferences",
+      "description": "User's synced VPN preferences stored at users/{userId}/settings/preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "themeMode": { "type": "string", "enum": ["DARK", "LIGHT", "SYSTEM"] },
+        "dnsProvider": { "type": "string", "enum": ["CLOUDFLARE_DOH", "GOOGLE_DOH", "QUAD9_DOT", "ADGUARD_DOH", "CUSTOM"] },
+        "customDnsUrl": { "type": "string" },
+        "preferredProtocol": { "type": "string" },
+        "killSwitch": { "type": "boolean" },
+        "blockIpv6Leak": { "type": "boolean" },
+        "autoFailover": { "type": "boolean" },
+        "fragmentEnabled": { "type": "boolean" },
+        "fragmentLength": { "type": "string" },
+        "testConcurrency": { "type": "integer" },
+        "testTimeoutMs": { "type": "integer" },
+        "testUrl": { "type": "string" },
+        "autoUpdateHours": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "themeMode", "dnsProvider", "customDnsUrl", "preferredProtocol",
+        "killSwitch", "blockIpv6Leak", "autoFailover", "fragmentEnabled", "fragmentLength",
+        "testConcurrency", "testTimeoutMs", "testUrl", "autoUpdateHours", "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/servers/{serverId}": {
+      "schema": { "$ref": "#/entities/CloudServer" },
+      "description": "User-owned synced VPN servers and favorite IPs."
+    },
+    "/users/{userId}/subscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/CloudSubscription" },
+      "description": "User-owned VPN subscription URLs."
+    },
+    "/users/{userId}/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/CloudPreferences" },
+      "description": "User-owned VPN settings document (settingId = 'preferences')."
+    }
+  }
+}

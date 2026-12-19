@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-vpn-ebebc4a0-35a3-4196-abf9-576674085314</string>
     <string name="recaptcha_site_key" translatable="false">6LcFFEsuAAAAAHp4OW0M6B2On5oONu2uZOdvSj9z</string>
 </resources>

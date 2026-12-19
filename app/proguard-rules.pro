@@ -2,6 +2,8 @@
 
 # Keep Room entities & DAOs
 -keep class com.example.data.local.** { *; }
+# Keep Firestore remote models
+-keep class com.example.data.remote.** { *; }
 
 # Keep optional native VPN core AAR bindings (sing-box / Xray)
 -dontwarn io.nekohasekai.libbox.**

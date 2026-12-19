@@ -12,6 +12,9 @@ interface SubscriptionDao {
     @Query("SELECT * FROM subscriptions ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<SubscriptionEntity>>
 
+    @Query("SELECT * FROM subscriptions ORDER BY createdAt DESC")
+    suspend fun getAllOnce(): List<SubscriptionEntity>
+
     @Query("SELECT * FROM subscriptions WHERE isEnabled = 1 ORDER BY createdAt DESC")
     suspend fun getEnabledOnce(): List<SubscriptionEntity>
 
